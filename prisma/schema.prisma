@@ -283,6 +283,7 @@ model Product {
 
   maxCustomer        Int     @default(0) // För att säkra att inte för många köper produkten. Så blir som en "platser kvar"
   unlimitedCustomers Boolean @default(false) // Obegränsat antal köp.
+  customerCount      Int @default(0)
 
   imageURL String?
 

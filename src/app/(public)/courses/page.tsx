@@ -186,13 +186,16 @@ export default async function Page({ searchParams }: Props) {
               <span>
                 Visar {skip + 1}-
                 {Math.min(skip + ITEMS_PER_PAGE, totalProducts)} av{" "}
-                {totalProducts} produkter
+                {totalProducts} produkter{" "}
+                {productsWithData.filter(
+                  (p) => p?.spotsLeft && p.spotsLeft === 0,
+                ) + " slutsålda"}
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 gap-6">
               {productsWithData.length > 0 &&
                 productsWithData.map((p) => {
-                  if (!p) return "No product error";
+                  if (!p) return null;
                   const productCourses = p.courses;
 
                   return (
