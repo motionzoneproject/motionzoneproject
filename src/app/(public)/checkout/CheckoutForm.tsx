@@ -28,6 +28,7 @@ import {
   getOrCreateParticipant,
   type ParticipantData,
 } from "@/lib/actions/participants";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 type CheckoutFormProps = {
   items: {
@@ -240,97 +241,114 @@ export default function CheckoutForm({
 
                       {(slot.participantId === "new" ||
                         !slot.participantId) && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 animate-in fade-in slide-in-from-top-1">
-                          <div className="space-y-1">
-                            <Label className="text-xs" htmlFor={`name-${key}`}>
-                              {t("checkout.form.name")}
-                            </Label>
-                            <Input
-                              id={`name-${key}`}
-                              placeholder={t("checkout.form.namePlaceholder")}
-                              value={slot.customData?.name || ""}
-                              onChange={(e) =>
-                                updateSlot(key, {
-                                  customData: {
-                                    name: e.target.value,
-                                    email: slot.customData?.email || "",
-                                    phone: slot.customData?.phone || "",
-                                    allowPhotoVideo:
-                                      slot.customData?.allowPhotoVideo || false,
-                                  },
-                                })
-                              }
-                            />
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 animate-in fade-in slide-in-from-top-1">
+                            <div className="space-y-1">
+                              <Label className="text-xs" htmlFor={`name-${key}`}>
+                                {t("checkout.form.name")}
+                              </Label>
+                              <Input
+                                id={`name-${key}`}
+                                placeholder={t("checkout.form.namePlaceholder")}
+                                value={slot.customData?.name || ""}
+                                onChange={(e) =>
+                                  updateSlot(key, {
+                                    customData: {
+                                      name: e.target.value,
+                                      email: slot.customData?.email || "",
+                                      phone: slot.customData?.phone || "",
+                                      allowPhotoVideo:
+                                        slot.customData?.allowPhotoVideo || false,
+                                    },
+                                  })
+                                }
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <Label className="text-xs" htmlFor={`email-${key}`}>
+                                {t("checkout.form.emailOptional")}
+                              </Label>
+                              <Input
+                                id={`email-${key}`}
+                                type="email"
+                                placeholder={t("checkout.form.emailPlaceholder")}
+                                value={slot.customData?.email || ""}
+                                onChange={(e) =>
+                                  updateSlot(key, {
+                                    customData: {
+                                      name: slot.customData?.name || "",
+                                      email: e.target.value,
+                                      phone: slot.customData?.phone || "",
+                                      allowPhotoVideo:
+                                        slot.customData?.allowPhotoVideo || false,
+                                    },
+                                  })
+                                }
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <Label className="text-xs" htmlFor={`phone-${key}`}>
+                                {t("checkout.form.phoneOptional")}
+                              </Label>
+                              <Input
+                                id={`phone-${key}`}
+                                placeholder={t("checkout.form.phonePlaceholder")}
+                                value={slot.customData?.phone || ""}
+                                onChange={(e) =>
+                                  updateSlot(key, {
+                                    customData: {
+                                      name: slot.customData?.name || "",
+                                      email: slot.customData?.email || "",
+                                      phone: e.target.value,
+                                      allowPhotoVideo:
+                                        slot.customData?.allowPhotoVideo || false,
+                                    },
+                                  })
+                                }
+                              />
+                            </div>
+                            <div className="flex items-center gap-3 sm:col-span-2">
+                              <Checkbox
+                                id={`photo-${key}`}
+                                checked={
+                                  slot.customData?.allowPhotoVideo || false
+                                }
+                                onCheckedChange={(val) =>
+                                  updateSlot(key, {
+                                    customData: {
+                                      name: slot.customData?.name || "",
+                                      email: slot.customData?.email || "",
+                                      phone: slot.customData?.phone || "",
+                                      allowPhotoVideo: !!val,
+                                    },
+                                  })
+                                }
+                              />
+                              <Label
+                                htmlFor={`photo-${key}`}
+                                className="text-xs leading-none"
+                              >
+                                {t("checkout.form.allowPhoto")}
+                              </Label>
+                            </div>
+                            <div className="flex items-center gap-3 sm-col-span-2">
+                              <strong>Hur vill du betala?</strong><br />
+                              <RadioGroup defaultValue="faktura1">
+                                <div className="flex items-center gap-3">
+                                  <RadioGroupItem value="faktura1" id="faktura1" />
+                                  <Label htmlFor="option-one">Faktura hela beloppet</Label>
+                                </div>
+                                <div className="flex items-center gap-3">
+                                  <RadioGroupItem value="faktura2" id="faktura2" />
+                                  <Label htmlFor="faktura2">2 delbetalningar + 45kr avgift per faktura</Label>
+                                </div>
+                                <div className="flex items-center gap-3">
+                                  <RadioGroupItem value="faktura3" id="faktura3" />
+                                  <Label htmlFor="faktura3">3 delbetalningar + 45kr avgift per faktura</Label>
+                                </div>
+                              </RadioGroup>
+                            </div>
                           </div>
-                          <div className="space-y-1">
-                            <Label className="text-xs" htmlFor={`email-${key}`}>
-                              {t("checkout.form.emailOptional")}
-                            </Label>
-                            <Input
-                              id={`email-${key}`}
-                              type="email"
-                              placeholder={t("checkout.form.emailPlaceholder")}
-                              value={slot.customData?.email || ""}
-                              onChange={(e) =>
-                                updateSlot(key, {
-                                  customData: {
-                                    name: slot.customData?.name || "",
-                                    email: e.target.value,
-                                    phone: slot.customData?.phone || "",
-                                    allowPhotoVideo:
-                                      slot.customData?.allowPhotoVideo || false,
-                                  },
-                                })
-                              }
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <Label className="text-xs" htmlFor={`phone-${key}`}>
-                              {t("checkout.form.phoneOptional")}
-                            </Label>
-                            <Input
-                              id={`phone-${key}`}
-                              placeholder={t("checkout.form.phonePlaceholder")}
-                              value={slot.customData?.phone || ""}
-                              onChange={(e) =>
-                                updateSlot(key, {
-                                  customData: {
-                                    name: slot.customData?.name || "",
-                                    email: slot.customData?.email || "",
-                                    phone: e.target.value,
-                                    allowPhotoVideo:
-                                      slot.customData?.allowPhotoVideo || false,
-                                  },
-                                })
-                              }
-                            />
-                          </div>
-                          <div className="flex items-center gap-3 sm:col-span-2">
-                            <Checkbox
-                              id={`photo-${key}`}
-                              checked={
-                                slot.customData?.allowPhotoVideo || false
-                              }
-                              onCheckedChange={(val) =>
-                                updateSlot(key, {
-                                  customData: {
-                                    name: slot.customData?.name || "",
-                                    email: slot.customData?.email || "",
-                                    phone: slot.customData?.phone || "",
-                                    allowPhotoVideo: !!val,
-                                  },
-                                })
-                              }
-                            />
-                            <Label
-                              htmlFor={`photo-${key}`}
-                              className="text-xs leading-none"
-                            >
-                              {t("checkout.form.allowPhoto")}
-                            </Label>
-                          </div>
-                        </div>
-                      )}
+                        )}
                     </div>
                   )}
                 </div>

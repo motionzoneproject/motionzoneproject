@@ -430,12 +430,15 @@ model OrderItem {
   @@map("order_item")
 }
 
+
 model Order {
   id String @id @default(uuid())
 
   orderItems OrderItem[]
 
   totalPrice Int // Stored in öre (1/100 SEK)
+
+  method Int @default(1)
 
   userId String // Inga anonyma köp kan göras, eftersom bokningar görs som medlem.
   user   User   @relation(fields: [userId], references: [id])
