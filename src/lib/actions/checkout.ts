@@ -134,24 +134,26 @@ export async function createCheckout(params: {
         html,
       );
 
-      fullOrder.orderItems.map(async (it) => {
-        if (
-          it.participant?.email !== fullOrder.user.email &&
-          it.participant?.email
-        ) {
-          // Här kan vi skicka till deltagaren med? ja.
+      await Promise.all(
+        fullOrder.orderItems.map(async (it) => {
+          if (
+            it.participant?.email !== fullOrder.user.email &&
+            it.participant?.email
+          ) {
+            // Här kan vi skicka till deltagaren med? ja.
 
-          const html = await generateOrderConfirmationHtml({
-            ...fullOrder,
-          });
+            const html = await generateOrderConfirmationHtml({
+              ...fullOrder,
+            });
 
-          await sendMail(
-            it.participant?.email,
-            `Orderbekräftelse, kopia till deltagare - Order #${order.id}`,
-            html,
-          );
-        }
-      });
+            await sendMail(
+              it.participant?.email,
+              `Orderbekräftelse, kopia till deltagare - Order #${order.id}`,
+              html,
+            );
+          }
+        }),
+      );
     }
   } catch (emailError) {
     // We don't want to fail the checkout if the email fails, but we should log it

@@ -70,6 +70,11 @@ type SlotData = {
   customData?: ParticipantData; // used if creating new
 };
 
+type DuplicateWarning = {
+  type: "db" | "slot" | "self" | "sameParticipant";
+  match: { id?: string; name: string; slotKey?: string };
+};
+
 /** Normalize a name for fuzzy duplicate comparison */
 function normalizeName(name: string) {
   return name.trim().toLowerCase().replace(/\s+/g, " ");
@@ -121,29 +126,56 @@ export default function CheckoutForm({
   };
 
   /**
-   * Returns duplicate warnings for a given slot's typed name.
-   * Checks against:
-   *  1. The logged-in user's own name
-   *  2. existingParticipants from the database
-   *  3. Other slots in this same order that already have a name
+   * Returns a duplicate warning for a given slot, checked against:
+   *  1. The logged-in user's own name (typed manually instead of using the checkbox)
+   *  2. existingParticipants from the database (by typed name OR by selecting the
+   *     same existing participant in two different slots)
+   *  3. Other slots in this same order that already have a typed name
+   *
+   * Works for BOTH "new participant" slots (typed name) and slots where an
+   * existing participant was picked from the dropdown.
    */
   function getDuplicateWarning(
     currentKey: string,
-    typedName: string,
+    slot: SlotData,
     currentSlots: Record<string, SlotData>,
-  ): {
-    type: "db" | "slot" | "self";
-    match: { id?: string; name: string; slotKey?: string };
-  } | null {
+  ): DuplicateWarning | null {
+    const isNewForm = slot.participantId === "new" || !slot.participantId;
+
+    // Case A: an existing participant was selected from the dropdown.
+    // Make sure no other slot picked the exact same participant.
+    if (!isNewForm) {
+      for (const [slotKey, other] of Object.entries(currentSlots)) {
+        if (slotKey === currentKey) continue;
+        if (other.isSelf) continue;
+        if (other.participantId && other.participantId === slot.participantId) {
+          const dbMatch = otherParticipants.find(
+            (p) => p.id === slot.participantId,
+          );
+          return {
+            type: "sameParticipant",
+            match: {
+              id: slot.participantId,
+              name: dbMatch?.name ?? "",
+              slotKey,
+            },
+          };
+        }
+      }
+      return null;
+    }
+
+    // Case B: a new participant is being typed in.
+    const typedName = slot.customData?.name || "";
     const normalized = normalizeName(typedName);
     if (!normalized) return null;
 
-    // Check against the logged-in user's name
+    // Against the logged-in user's own name
     if (normalizeName(user.name) === normalized) {
       return { type: "self", match: { name: user.name } };
     }
 
-    // Check against existing DB participants
+    // Against existing DB participants (by name)
     const dbMatch = otherParticipants.find(
       (p) => normalizeName(p.name) === normalized,
     );
@@ -151,18 +183,45 @@ export default function CheckoutForm({
       return { type: "db", match: { id: dbMatch.id, name: dbMatch.name } };
     }
 
-    // Check against other slots in the same form that have a custom name
-    for (const [slotKey, slot] of Object.entries(currentSlots)) {
+    // Against other slots in the same order
+    for (const [slotKey, other] of Object.entries(currentSlots)) {
       if (slotKey === currentKey) continue;
-      if (slot.isSelf) continue;
-      const otherName = slot.customData?.name || "";
-      if (otherName && normalizeName(otherName) === normalized) {
-        return { type: "slot", match: { name: otherName, slotKey } };
+      if (other.isSelf) continue;
+
+      // Other slot also typing a new name
+      const otherTypedName = other.customData?.name || "";
+      if (otherTypedName && normalizeName(otherTypedName) === normalized) {
+        return { type: "slot", match: { name: otherTypedName, slotKey } };
+      }
+
+      // Other slot picked an existing participant whose name matches what
+      // is being typed here
+      if (other.participantId && other.participantId !== "new") {
+        const selectedP = otherParticipants.find(
+          (p) => p.id === other.participantId,
+        );
+        if (selectedP && normalizeName(selectedP.name) === normalized) {
+          return {
+            type: "db",
+            match: { id: selectedP.id, name: selectedP.name },
+          };
+        }
       }
     }
 
     return null;
   }
+
+  // Compute once per render whether ANY slot currently has an unresolved
+  // duplicate warning. This replaces the old `dupSolved` state, which was
+  // being overwritten on every iteration of the render loop and therefore
+  // only ever reflected the LAST slot's status.
+  const hasDuplicateWarning = flattenedItems.some((_, idx) => {
+    const key = `slot-${idx}`;
+    const slot = slots[key] || { isSelf: false };
+    if (slot.isSelf) return false;
+    return !!getDuplicateWarning(key, slot, slots);
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -259,11 +318,10 @@ export default function CheckoutForm({
               const slot = slots[key] || { isSelf: false };
               const isNewForm =
                 slot.participantId === "new" || !slot.participantId;
-              const typedName = slot.customData?.name || "";
-              const dupWarning =
-                !slot.isSelf && isNewForm
-                  ? getDuplicateWarning(key, typedName, slots)
-                  : null;
+
+              const dupWarning = !slot.isSelf
+                ? getDuplicateWarning(key, slot, slots)
+                : null;
 
               return (
                 <div
@@ -315,6 +373,34 @@ export default function CheckoutForm({
                             ))}
                           </SelectContent>
                         </Select>
+
+                        {/* Duplicate warning: same existing participant picked twice */}
+                        {dupWarning?.type === "sameParticipant" && (
+                          <div className="mt-2 flex flex-col gap-2 rounded-md border border-amber-400/60 bg-amber-50 px-3 py-2 text-amber-800 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-300 animate-in fade-in slide-in-from-top-1">
+                            <p className="text-xs font-medium">
+                              {t(
+                                "checkout.form.duplicateWarningSameParticipant",
+                                {
+                                  name: dupWarning.match.name,
+                                },
+                              )}
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateSlot(key, {
+                                    participantId: "new",
+                                    customData: undefined,
+                                  })
+                                }
+                                className="rounded bg-amber-200 px-2 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-300 transition-colors dark:bg-amber-800 dark:text-amber-100 dark:hover:bg-amber-700"
+                              >
+                                {t("checkout.form.duplicateClearSelection")}
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
 
                       {isNewForm && (
@@ -344,55 +430,72 @@ export default function CheckoutForm({
                               }
                             />
 
-                            {/* ── Duplicate warning banner ── */}
-                            {dupWarning && (
-                              <div className="mt-2 flex flex-col gap-2 rounded-md border border-amber-400/60 bg-amber-50 px-3 py-2 text-amber-800 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-300 animate-in fade-in slide-in-from-top-1">
-                                <p className="text-xs font-medium">
-                                  {dupWarning.type === "slot"
-                                    ? t("checkout.form.duplicateWarningSlot", {
-                                        name: dupWarning.match.name,
-                                      })
-                                    : t("checkout.form.duplicateWarningDb", {
-                                        name: dupWarning.match.name,
-                                      })}
-                                </p>
-                                <div className="flex flex-wrap gap-2">
-                                  {dupWarning.type === "db" &&
-                                    dupWarning.match.id && (
+                            {/* ── Duplicate warning banner (typed-name cases) ── */}
+                            {dupWarning &&
+                              (dupWarning.type === "db" ||
+                                dupWarning.type === "slot" ||
+                                dupWarning.type === "self") && (
+                                <div className="mt-2 flex flex-col gap-2 rounded-md border border-amber-400/60 bg-amber-50 px-3 py-2 text-amber-800 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-300 animate-in fade-in slide-in-from-top-1">
+                                  <p className="text-xs font-medium">
+                                    {dupWarning.type === "slot"
+                                      ? t(
+                                          "checkout.form.duplicateWarningSlot",
+                                          {
+                                            name: dupWarning.match.name,
+                                          },
+                                        )
+                                      : dupWarning.type === "self"
+                                        ? t(
+                                            "checkout.form.duplicateWarningDb",
+                                            {
+                                              name: dupWarning.match.name,
+                                            },
+                                          )
+                                        : t(
+                                            "checkout.form.duplicateWarningDb",
+                                            {
+                                              name: dupWarning.match.name,
+                                            },
+                                          )}
+                                  </p>
+                                  <div className="flex flex-wrap gap-2">
+                                    {dupWarning.type === "db" &&
+                                      dupWarning.match.id && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            updateSlot(key, {
+                                              participantId:
+                                                dupWarning.match.id,
+                                              customData: undefined,
+                                            })
+                                          }
+                                          className="rounded bg-amber-200 px-2 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-300 transition-colors dark:bg-amber-800 dark:text-amber-100 dark:hover:bg-amber-700"
+                                        >
+                                          {t(
+                                            "checkout.form.duplicateUseExisting",
+                                            { name: dupWarning.match.name },
+                                          )}
+                                        </button>
+                                      )}
+                                    {dupWarning.type === "self" && (
                                       <button
                                         type="button"
                                         onClick={() =>
                                           updateSlot(key, {
-                                            participantId: dupWarning.match.id,
+                                            isSelf: true,
                                             customData: undefined,
+                                            participantId: undefined,
                                           })
                                         }
                                         className="rounded bg-amber-200 px-2 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-300 transition-colors dark:bg-amber-800 dark:text-amber-100 dark:hover:bg-amber-700"
                                       >
-                                        {t(
-                                          "checkout.form.duplicateUseExisting",
-                                          { name: dupWarning.match.name },
-                                        )}
+                                        {t("checkout.form.duplicateUseSelf")}
                                       </button>
                                     )}
-                                  {dupWarning.type === "self" && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        updateSlot(key, {
-                                          isSelf: true,
-                                          customData: undefined,
-                                          participantId: undefined,
-                                        })
-                                      }
-                                      className="rounded bg-amber-200 px-2 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-300 transition-colors dark:bg-amber-800 dark:text-amber-100 dark:hover:bg-amber-700"
-                                    >
-                                      {t("checkout.form.duplicateUseSelf")}
-                                    </button>
-                                  )}
+                                  </div>
                                 </div>
-                              </div>
-                            )}
+                              )}
                           </div>
                           <div className="space-y-1">
                             <Label className="text-xs" htmlFor={`email-${key}`}>
@@ -569,7 +672,7 @@ export default function CheckoutForm({
           <div className="pt-4">
             <Button
               type="submit"
-              disabled={isSubmitting}
+              disabled={hasDuplicateWarning || isSubmitting}
               className="w-full bg-brand hover:bg-brand-light text-white font-medium h-12 text-lg"
             >
               {isSubmitting
