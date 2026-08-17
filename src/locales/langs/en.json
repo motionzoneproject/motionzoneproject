@@ -69,7 +69,7 @@
     "lessonCountUnlimited": "Unlimited",
     "lessonCountClip": "{{count}} (clips)",
     "period": "Period: {{from}} - {{to}}",
-    "buyNow": "Buy now →",
+    "buyNow": "Enroll now →",
     "noProducts": "No products match the current filters.",
     "filter": {
       "title": "Filter",

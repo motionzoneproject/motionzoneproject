@@ -69,7 +69,7 @@
     "lessonCountUnlimited": "Obegränsat",
     "lessonCountClip": "{{count}} (klipp)",
     "period": "Period: {{from}} - {{to}}",
-    "buyNow": "Köp nu →",
+    "buyNow": "Anmäl dig nu →",
     "noProducts": "Inga produkter hittades med nuvarande filter.",
     "filter": {
       "title": "Filter",
