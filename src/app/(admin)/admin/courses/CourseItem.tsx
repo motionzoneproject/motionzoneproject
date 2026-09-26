@@ -1,10 +1,12 @@
-import { EditIcon, EyeOffIcon, Search } from "lucide-react";
+import { EditIcon, EyeOffIcon } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { TableCell, TableRow } from "@/components/ui/table";
 import type { Course, Style, User } from "@/generated/prisma/client";
+import { getCourseRoster } from "@/lib/actions/roster-actions";
 import prisma from "@/lib/prisma";
 import { getCourseName } from "@/lib/tools";
+import { CourseRosterDialog } from "../components/CourseRosterDialog";
 import DeleteCourseBtn from "./components/DelCourseBtn";
 import ToggleCourseActiveBtn from "./components/ToggleCourseActiveBtn";
 import EditCourseForm from "./forms/EditCourseForm";
@@ -28,16 +30,11 @@ export default async function CourseItem({
     where: { courseId: course.id },
   });
 
-  // Räknar alla sålda produkter med tillgång till kursen
-  const soldProducts = await prisma.purchase.count({
-    where: {
-      PurchaseItems: {
-        some: {
-          courseId: course.id,
-        },
-      },
-    },
-  });
+  // Elever som går kursen, från samma funktion som "Hantera elever" visar —
+  // antalet och listan kan då inte säga olika saker. Att räkna alla köp med
+  // tillgång gav terminskortens och programmens köpare i nästan varje kurs.
+  const roster = await getCourseRoster(course.id);
+  const studentCount = roster?.students.length ?? 0;
 
   return (
     <TableRow className={!course.active ? "opacity-60" : ""}>
@@ -55,16 +52,8 @@ export default async function CourseItem({
       <TableCell>{teacherName ?? "Saknas"}</TableCell>
       <TableCell>
         <div className="flex items-center gap-2">
-          <span>{soldProducts}st</span>
-          <Link
-            href={
-              `../admin/students?course=${course.id}` /**fix: finns ej kursfilter ännu i admin/students, så kolla sen när det kommeer så det blir rätt. */
-            }
-          >
-            <Button variant="ghost">
-              <Search className="h-4 w-4" /> Elever
-            </Button>
-          </Link>
+          <span>{studentCount}st</span>
+          <CourseRosterDialog courseId={course.id} />
         </div>
       </TableCell>
       <TableCell>
